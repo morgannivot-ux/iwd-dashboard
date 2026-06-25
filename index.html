@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IWD · Adoption Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f7f7f5;--surface:#fff;--border:#e5e4e0;--border2:#d0cfc9;
+  --text:#1a1a18;--text2:#5f5e5a;--text3:#8d8c88;
+  --blue:#185fa5;--blue-light:#e6f1fb;--blue-mid:#378add;
+  --green:#3b6d11;--green-light:#eaf3de;
+  --amber:#854f0b;--amber-light:#faeeda;
+  --red:#a32d2d;--red-light:#fcebeb;
+  --gray-light:#f1efe8;
+  --purple:#534ab7;--purple-light:#eeedfe;
+  --teal:#0f6e56;--teal-light:#e1f5ee;
+  --radius:8px;--radius-lg:12px;
+  --font:'Inter',system-ui,sans-serif;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;min-height:100vh}
+
+/* ─── HEADER ─── */
+.header{background:var(--surface);border-bottom:0.5px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-mark{width:28px;height:28px;background:#1a1a18;border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:12px;letter-spacing:.5px}
+.logo-text{font-weight:600;font-size:15px;color:var(--text)}
+.logo-sub{font-size:13px;color:var(--text3);margin-left:8px}
+
+/* ─── UPLOAD ZONE ─── */
+.upload-screen{max-width:720px;margin:80px auto;padding:0 24px}
+.upload-title{font-size:22px;font-weight:600;color:var(--text);margin-bottom:6px}
+.upload-sub{font-size:14px;color:var(--text2);margin-bottom:32px}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+.drop-zone{border:1.5px dashed var(--border2);border-radius:var(--radius-lg);padding:28px 20px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:var(--surface)}
+.drop-zone:hover,.drop-zone.dragover{border-color:var(--blue-mid);background:var(--blue-light)}
+.drop-zone.loaded{border-color:#3b6d11;background:var(--green-light);border-style:solid}
+.drop-icon{font-size:28px;margin-bottom:8px;color:var(--text3)}
+.drop-zone.loaded .drop-icon{color:#3b6d11}
+.drop-label{font-size:13px;font-weight:500;color:var(--text);margin-bottom:4px}
+.drop-hint{font-size:12px;color:var(--text3)}
+.drop-zone.loaded .drop-hint{color:#3b6d11;font-weight:500}
+.btn-analyse{width:100%;height:44px;background:#1a1a18;color:#fff;border:none;border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;letter-spacing:.2px;transition:opacity .15s}
+.btn-analyse:hover{opacity:.85}
+.btn-analyse:disabled{opacity:.35;cursor:default}
+
+/* ─── LAYOUT ─── */
+.dashboard{display:none;padding:20px 24px 40px}
+.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;gap:12px;flex-wrap:wrap}
+.top-bar-left{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* ─── KPI CARDS ─── */
+.kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:20px}
+.kpi{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px}
+.kpi-label{font-size:11px;color:var(--text3);font-weight:500;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}
+.kpi-value{font-size:22px;font-weight:600;color:var(--text);line-height:1.2}
+.kpi-sub{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* ─── CHART ─── */
+.chart-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:16px 20px;margin-bottom:20px}
+.card-title{font-size:13px;font-weight:600;color:var(--text);margin-bottom:12px}
+.chart-wrap{position:relative;height:180px;width:100%}
+
+/* ─── FILTERS ─── */
+.filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.filter-label{font-size:12px;color:var(--text3);font-weight:500}
+select{height:32px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--surface);font-size:13px;color:var(--text);padding:0 10px;cursor:pointer;outline:none}
+select:focus{border-color:var(--blue-mid)}
+.search-input{height:32px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--surface);font-size:13px;color:var(--text);padding:0 10px;outline:none;width:180px}
+.search-input:focus{border-color:var(--blue-mid)}
+.btn-sm{height:32px;padding:0 14px;border:0.5px solid var(--border2);border-radius:var(--radius);font-size:13px;font-weight:500;cursor:pointer;background:var(--surface);color:var(--text);transition:background .12s}
+.btn-sm:hover{background:var(--gray-light)}
+.btn-primary{background:#1a1a18;color:#fff;border-color:#1a1a18}
+.btn-primary:hover{background:#333}
+
+/* ─── TABLE ─── */
+.table-wrap{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
+.table-scroller{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead th{background:#f7f7f5;font-weight:600;color:var(--text2);font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:10px 12px;text-align:left;border-bottom:0.5px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;position:sticky;top:0}
+thead th:hover{color:var(--text)}
+thead th .sort-icon{opacity:.4;margin-left:4px;font-size:10px}
+thead th.sorted .sort-icon{opacity:1;color:var(--blue-mid)}
+tbody tr{border-bottom:0.5px solid var(--border);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:#fafaf8}
+td{padding:9px 12px;vertical-align:middle}
+.td-name{font-weight:500;color:var(--text)}
+.td-email{color:var(--text3);font-size:12px}
+
+/* ─── BADGES ─── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:500;white-space:nowrap}
+.b-power{background:var(--purple-light);color:var(--purple)}
+.b-regular{background:var(--blue-light);color:var(--blue)}
+.b-light{background:var(--teal-light);color:var(--teal)}
+.b-risk{background:var(--amber-light);color:var(--amber)}
+.b-inactive{background:var(--red-light);color:var(--red)}
+.b-never{background:#f1efe8;color:#5f5e5a}
+.b-removed{background:#e5e4e0;color:#444}
+
+/* ─── SCORE BAR ─── */
+.score-bar-wrap{display:flex;align-items:center;gap:8px}
+.score-bar{height:6px;border-radius:3px;background:var(--border);flex:1;overflow:hidden;min-width:60px}
+.score-fill{height:100%;border-radius:3px;transition:width .3s}
+.score-num{font-weight:500;font-size:12px;min-width:24px;text-align:right}
+
+/* ─── TREND ─── */
+.trend-up{color:#3b6d11;font-weight:500}
+.trend-down{color:var(--red);font-weight:500}
+.trend-flat{color:var(--text3)}
+
+/* ─── DETAIL PANEL ─── */
+.detail-panel{display:none;position:fixed;right:0;top:56px;bottom:0;width:380px;background:var(--surface);border-left:0.5px solid var(--border);overflow-y:auto;z-index:200;padding:20px}
+.detail-panel.open{display:block}
+.detail-close{float:right;background:none;border:none;font-size:18px;cursor:pointer;color:var(--text3);line-height:1}
+.detail-header{margin-bottom:16px}
+.detail-name{font-size:16px;font-weight:600;color:var(--text);margin-bottom:2px}
+.detail-email{font-size:13px;color:var(--text3);margin-bottom:10px}
+.detail-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.d-kpi{background:var(--bg);border-radius:var(--radius);padding:10px 12px}
+.d-kpi-label{font-size:11px;color:var(--text3);margin-bottom:2px}
+.d-kpi-val{font-size:18px;font-weight:600;color:var(--text)}
+.detail-section{margin-bottom:14px}
+.detail-section-title{font-size:11px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;border-top:0.5px solid var(--border);padding-top:10px}
+.action-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:0.5px solid var(--border)}
+.action-row:last-child{border-bottom:none}
+.action-name{font-size:12px;color:var(--text)}
+.action-count{font-size:12px;font-weight:500;color:var(--text)}
+.mini-chart-wrap{position:relative;height:100px;width:100%;margin-top:8px}
+
+/* ─── TABLE FOOTER ─── */
+.table-footer{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-top:0.5px solid var(--border);font-size:12px;color:var(--text3)}
+.export-btns{display:flex;gap:8px}
+
+/* ─── OVERLAY ─── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:150}
+.overlay.open{display:block}
+
+/* ─── LOADING ─── */
+.loading{text-align:center;padding:40px;color:var(--text3);font-size:14px}
+
+@media(max-width:900px){
+  .kpi-grid{grid-template-columns:repeat(3,1fr)}
+  .detail-panel{width:100%;top:auto;bottom:0;height:70vh;border-top:0.5px solid var(--border);border-left:none}
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-mark">IWD</div>
+    <span class="logo-text">Adoption Dashboard</span>
+    <span class="logo-sub" id="header-client"></span>
+  </div>
+  <div id="header-period" style="font-size:12px;color:var(--text3)"></div>
+</header>
+
+<!-- UPLOAD SCREEN -->
+<div class="upload-screen" id="upload-screen">
+  <h1 class="upload-title">Analyse de l'adoption utilisateurs</h1>
+  <p class="upload-sub">Importez les deux fichiers export IWD pour générer le rapport. Aucune donnée ne quitte votre navigateur.</p>
+  <div class="upload-grid">
+    <div class="drop-zone" id="drop-activity" onclick="document.getElementById('inp-activity').click()" ondragover="onDragOver(event,'drop-activity')" ondragleave="onDragLeave(event,'drop-activity')" ondrop="onDrop(event,'activity')">
+      <div class="drop-icon">📊</div>
+      <div class="drop-label">Logs d'activité</div>
+      <div class="drop-hint" id="hint-activity">CSV séparateur « ; »</div>
+      <input type="file" id="inp-activity" accept=".csv" style="display:none" onchange="loadActivity(this.files[0])">
+    </div>
+    <div class="drop-zone" id="drop-seats" onclick="document.getElementById('inp-seats').click()" ondragover="onDragOver(event,'drop-seats')" ondragleave="onDragLeave(event,'drop-seats')" ondrop="onDrop(event,'seats')">
+      <div class="drop-icon">👥</div>
+      <div class="drop-label">Liste des sièges (Airtable)</div>
+      <div class="drop-hint" id="hint-seats">CSV ou XLSX</div>
+      <input type="file" id="inp-seats" accept=".csv,.xlsx,.xls" style="display:none" onchange="loadSeats(this.files[0])">
+    </div>
+  </div>
+  <button class="btn-analyse" id="btn-analyse" onclick="analyse()">Analyser →</button>
+</div>
+
+<!-- DASHBOARD -->
+<div class="dashboard" id="dashboard">
+  <div class="kpi-grid" id="kpi-grid"></div>
+  <div class="chart-card">
+    <div class="card-title">Activité mensuelle — sessions & actions</div>
+    <div class="chart-wrap"><canvas id="monthly-chart" role="img" aria-label="Graphique d'activité mensuelle"></canvas></div>
+  </div>
+  <div class="filters">
+    <span class="filter-label">Filtrer :</span>
+    <select id="f-profil" onchange="applyFilters()">
+      <option value="">Tous les profils</option>
+      <option value="Power user">Power user</option>
+      <option value="Régulier">Régulier</option>
+      <option value="Léger">Léger</option>
+      <option value="À risque">À risque</option>
+      <option value="Inactif">Inactif</option>
+      <option value="Jamais connecté">Jamais connecté</option>
+      <option value="Licence retirée">Licence retirée</option>
+    </select>
+    <select id="f-trend" onchange="applyFilters()">
+      <option value="">Toutes tendances</option>
+      <option value="up">↑ En hausse</option>
+      <option value="flat">→ Stable</option>
+      <option value="down">↓ En baisse</option>
+    </select>
+    <select id="f-market" onchange="applyFilters()">
+      <option value="">Tous marchés</option>
+    </select>
+    <select id="f-brand" onchange="applyFilters()">
+      <option value="">Toutes marques</option>
+    </select>
+    <input class="search-input" id="f-search" placeholder="Rechercher un utilisateur…" oninput="applyFilters()">
+    <button class="btn-sm" onclick="resetFilters()">Réinitialiser</button>
+  </div>
+  <div class="table-wrap">
+    <div class="table-scroller">
+      <table>
+        <thead id="table-head"></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <div class="table-footer">
+      <span id="row-count">0 utilisateurs</span>
+      <div class="export-btns">
+        <button class="btn-sm" onclick="exportCSV(true)">Exporter relances (CSV)</button>
+        <button class="btn-sm btn-primary" onclick="exportCSV(false)">Exporter tout (CSV)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL PANEL OVERLAY -->
+<div class="overlay" id="overlay" onclick="closeDetail()"></div>
+<div class="detail-panel" id="detail-panel">
+  <div class="detail-header">
+    <button class="detail-close" onclick="closeDetail()">✕</button>
+    <div class="detail-name" id="d-name"></div>
+    <div class="detail-email" id="d-email"></div>
+    <div id="d-badge"></div>
+  </div>
+  <div class="detail-kpis" id="d-kpis"></div>
+  <div class="detail-section">
+    <div class="detail-section-title">Activité mensuelle</div>
+    <div class="mini-chart-wrap"><canvas id="mini-chart" role="img" aria-label="Mini-graphique utilisateur"></canvas></div>
+  </div>
+  <div class="detail-section">
+    <div class="detail-section-title">Actions détaillées</div>
+    <div id="d-actions"></div>
+  </div>
+  <div class="detail-section">
+    <div class="detail-section-title">Informations</div>
+    <div id="d-info"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ── State ──────────────────────────────────────────────────────
+let rawActivity = null;
+let rawSeats = null;
+let users = [];
+let filtered = [];
+let sortCol = 'score';
+let sortDir = -1;
+let monthlyChart = null;
+let miniChart = null;
+
+const COLS = [
+  {key:'name',label:'Utilisateur'},
+  {key:'profil',label:'Profil'},
+  {key:'score',label:'Score'},
+  {key:'lastSeen',label:'Dernière activité'},
+  {key:'trend',label:'Tendance'},
+  {key:'logins',label:'Connexions'},
+  {key:'guidelines',label:'Guidelines'},
+  {key:'items',label:'Items'},
+  {key:'totalActions',label:'Actions'},
+  {key:'brands',label:'Marque(s)'},
+  {key:'markets',label:'Marché(s)'},
+  {key:'createdAt',label:'Création siège'},
+];
+
+// ── Drag & Drop helpers ────────────────────────────────────────
+function onDragOver(e,id){e.preventDefault();document.getElementById(id).classList.add('dragover')}
+function onDragLeave(e,id){document.getElementById(id).classList.remove('dragover')}
+function onDrop(e,type){e.preventDefault();const f=e.dataTransfer.files[0];if(!f)return;if(type==='activity')loadActivity(f);else loadSeats(f)}
+
+// ── File loaders ───────────────────────────────────────────────
+function loadActivity(file){
+  const r=new FileReader();
+  r.onload=e=>{
+    rawActivity=e.target.result;
+    markLoaded('drop-activity','hint-activity',file.name);
+  };
+  r.readAsText(file,'UTF-8');
+}
+
+function loadSeats(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='xlsx'||ext==='xls'){
+    const r=new FileReader();
+    r.onload=e=>{
+      const wb=XLSX.read(e.target.result,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      rawSeats=XLSX.utils.sheet_to_csv(ws,{FS:','});
+      markLoaded('drop-seats','hint-seats',file.name);
+    };
+    r.readAsArrayBuffer(file);
+  } else {
+    const r=new FileReader();
+    r.onload=e=>{rawSeats=e.target.result;markLoaded('drop-seats','hint-seats',file.name)};
+    r.readAsText(file,'UTF-8');
+  }
+}
+
+function markLoaded(zoneId,hintId,name){
+  document.getElementById(zoneId).classList.add('loaded');
+  document.getElementById(hintId).textContent='✓ '+name;
+}
+
+// ── CSV parsers ────────────────────────────────────────────────
+function parseCSV(text,sep=';'){
+  const lines=text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n').filter(l=>l.trim());
+  if(!lines.length)return[];
+  const headers=parseLine(lines[0],sep);
+  return lines.slice(1).map(line=>{
+    const vals=parseLine(line,sep);
+    const obj={};
+    headers.forEach((h,i)=>obj[h.trim().replace(/^\uFEFF/,'')]=vals[i]!==undefined?vals[i]:'');
+    return obj;
+  }).filter(r=>Object.values(r).some(v=>v));
+}
+
+function parseLine(line,sep){
+  const res=[];let cur='';let inQ=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){
+      if(inQ&&line[i+1]==='"'){cur+='"';i++;}
+      else inQ=!inQ;
+    } else if(c===sep&&!inQ){res.push(cur);cur='';}
+    else cur+=c;
+  }
+  res.push(cur);
+  return res;
+}
+
+// ── Main analysis ──────────────────────────────────────────────
+function analyse(){
+  if(!rawActivity||!rawSeats){
+    alert('Veuillez charger les deux fichiers avant d\'analyser.');
+    return;
+  }
+  document.getElementById('upload-screen').style.display='none';
+  document.getElementById('dashboard').style.display='block';
+  buildDashboard();
+}
+
+function buildDashboard(){
+  const actRows=parseCSV(rawActivity,';');
+  const seatRows=parseCSV(rawSeats,',');
+
+  // Index seats by email (case-insensitive)
+  const seatByEmail={};
+  seatRows.forEach(s=>{
+    const em=(s['Email address']||s['email address']||s['Email']||'').toLowerCase().trim();
+    if(em)seatByEmail[em]=s;
+  });
+
+  // Detect "Licence retirée": enabled column = no / Inactive = yes / Disable date set
+  function isRemoved(seat){
+    if(!seat)return false;
+    const en=(seat['Enabled']||seat['enabled']||'').toLowerCase();
+    const inactive=(seat['Inactive']||seat['inactive']||'').toLowerCase();
+    const dis=(seat['Disable date']||seat['disable date']||'').trim();
+    return en==='no'||inactive==='yes'||dis;
+  }
+
+  // Group activity by user UUID / email
+  const byUser={};
+  actRows.forEach(row=>{
+    const uid=row['user uuid']||row['User Uuid']||'';
+    const email=(row['email address']||row['Email address']||'').toLowerCase().trim();
+    const key=uid||email;
+    if(!key)return;
+    if(!byUser[key]){
+      byUser[key]={
+        uid,email,
+        firstname:row['firstname']||row['Firstname']||'',
+        lastname:row['lastname']||row['Lastname']||'',
+        enabled:row['enabled']||row['Enabled']||'',
+        role:row['Display role']||'',
+        brands:new Set(),markets:new Set(),
+        rows:[],
+        guidelineIds:new Set(),itemIds:new Set(),loginDates:new Set(),
+        actionCounts:{},monthlyLogins:{},monthlyActions:{},
+      };
+    }
+    const u=byUser[key];
+    u.rows.push(row);
+    // Brands & markets from activity
+    const br=row['brands']||row['Brands']||'';
+    br.split(',').forEach(b=>{const t=b.trim();if(t)u.brands.add(t)});
+    const mk=row['markets']||row['Markets']||'';
+    mk.split(';').forEach(seg=>{
+      seg.split(':').forEach((p,i)=>{
+        if(i===0){const t=p.trim();if(t)u.markets.add(t);}
+        else{p.split(',').forEach(c=>{const t=c.trim();if(t)u.markets.add(t);});}
+      });
+    });
+    // Date
+    const dateStr=row['date']||'';
+    const d=new Date(dateStr);
+    if(isNaN(d))return;
+    const ym=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    // Action type
+    const code=row['code']||row['activity']||'';
+    const elType=row['element type']||'';
+    const elId=row['element id']||'';
+    // Count unique guideline IDs
+    if(elType==='guideline'&&elId)u.guidelineIds.add(elId);
+    // Count unique item IDs
+    if(elType==='item'&&elId)u.itemIds.add(elId);
+    // Login
+    if(code.includes('AUTH_SUCCEED')){
+      const day=dateStr.substring(0,10);
+      u.loginDates.add(day);
+      u.monthlyLogins[ym]=(u.monthlyLogins[ym]||0)+1;
+    }
+    // Action label
+    const label=friendlyAction(code);
+    u.actionCounts[label]=(u.actionCounts[label]||0)+1;
+    u.monthlyActions[ym]=(u.monthlyActions[ym]||0)+1;
+  });
+
+  // Build users from SEATS first
+  const userMap={};
+  seatRows.forEach(seat=>{
+    const em=(seat['Email address']||seat['email address']||seat['Email']||'').toLowerCase().trim();
+    const uuid=(seat['User Uuid']||seat['user uuid']||'').trim();
+    if(!em)return;
+    const key=uuid||em;
+    const removed=isRemoved(seat);
+    const actKey=uuid||em;
+    const act=byUser[actKey]||byUser[em];
+    userMap[em]={
+      email:em,uid:uuid,
+      firstname:seat['First name']||seat['firstname']||seat['Firstname']||(act?act.firstname:'')||'',
+      lastname:seat['Last name']||seat['lastname']||seat['Lastname']||(act?act.lastname:'')||'',
+      enabled:removed?'no':(seat['Enabled']||seat['enabled']||'yes'),
+      role:seat['Display Profile']||seat['Display role']||seat['Role']||(act?act.role:'')||'',
+      brands:act?[...act.brands]:(seat['Brands']||'').split(',').map(b=>b.trim()).filter(Boolean),
+      markets:act?[...act.markets]:(seat['Markets group']||seat['Markets']||'').split(',').map(m=>m.trim()).filter(Boolean),
+      createdAt:seat['Created At']||seat['created at']||'',
+      guidelineIds:act?act.guidelineIds:new Set(),
+      itemIds:act?act.itemIds:new Set(),
+      loginDates:act?act.loginDates:new Set(),
+      actionCounts:act?act.actionCounts:{},
+      monthlyLogins:act?act.monthlyLogins:{},
+      monthlyActions:act?act.monthlyActions:{},
+      rows:act?act.rows:[],
+      removed,
+      fromSeats:true,
+    };
+  });
+
+  // Add activity users not in seats
+  Object.values(byUser).forEach(act=>{
+    const em=act.email;
+    if(!em||userMap[em])return;
+    userMap[em]={
+      email:em,uid:act.uid,
+      firstname:act.firstname,lastname:act.lastname,
+      enabled:act.enabled,role:act.role,
+      brands:[...act.brands],markets:[...act.markets],
+      createdAt:'',
+      guidelineIds:act.guidelineIds,itemIds:act.itemIds,
+      loginDates:act.loginDates,actionCounts:act.actionCounts,
+      monthlyLogins:act.monthlyLogins,monthlyActions:act.monthlyActions,
+      rows:act.rows,removed:false,fromSeats:false,
+    };
+  });
+
+  // Compute scores & profiles
+  // Determine date range from activity
+  let minDate=null,maxDate=null;
+  actRows.forEach(r=>{const d=new Date(r['date']||'');if(!isNaN(d)){if(!minDate||d<minDate)minDate=d;if(!maxDate||d>maxDate)maxDate=d;}});
+  const now=maxDate||new Date();
+  const thirtyDaysAgo=new Date(now);thirtyDaysAgo.setDate(thirtyDaysAgo.getDate()-30);
+  const ninetyDaysAgo=new Date(now);ninetyDaysAgo.setDate(ninetyDaysAgo.getDate()-90);
+
+  users=Object.values(userMap).map(u=>{
+    const logins=u.loginDates.size;
+    const guidelines=u.guidelineIds.size;
+    const items=u.itemIds.size;
+    const totalActions=u.rows.length;
+    const lastRow=u.rows.sort((a,b)=>new Date(b.date||0)-new Date(a.date||0))[0];
+    const lastSeen=lastRow?(lastRow['date']||'').substring(0,10):'';
+    const lastSeenDate=lastSeen?new Date(lastSeen):null;
+    const daysSince=lastSeenDate?Math.floor((now-lastSeenDate)/86400000):9999;
+
+    // Trend: compare last 30d vs 30-60d actions
+    const thirtyDayActs=u.rows.filter(r=>new Date(r.date||0)>=thirtyDaysAgo).length;
+    const sixtyDaysAgo=new Date(now);sixtyDaysAgo.setDate(sixtyDaysAgo.getDate()-60);
+    const prev30Acts=u.rows.filter(r=>{const d=new Date(r.date||0);return d>=sixtyDaysAgo&&d<thirtyDaysAgo}).length;
+    let trend='flat';
+    if(thirtyDayActs>prev30Acts*1.2)trend='up';
+    else if(thirtyDayActs<prev30Acts*0.8&&prev30Acts>0)trend='down';
+
+    // Profile & score
+    let profil,score;
+    if(u.removed){
+      profil='Licence retirée';score=0;
+    } else if(logins===0&&totalActions===0){
+      profil='Jamais connecté';score=0;
+    } else if(daysSince>90){
+      profil='Inactif';
+      score=Math.max(0,20-Math.floor((daysSince-90)/15));
+    } else if(daysSince>30){
+      profil='À risque';
+      score=20+Math.min(19,Math.floor(logins*2+guidelines+items));
+    } else {
+      // Active: score 40-100
+      const loginScore=Math.min(30,logins*3);
+      const guideScore=Math.min(20,guidelines*2);
+      const itemScore=Math.min(20,items*2);
+      const actScore=Math.min(20,Math.floor(totalActions/5));
+      score=Math.min(100,40+loginScore+guideScore+itemScore+actScore);
+      if(score>=80)profil='Power user';
+      else if(score>=60)profil='Régulier';
+      else profil='Léger';
+    }
+
+    return {
+      ...u,
+      logins,guidelines,items,totalActions,lastSeen,daysSince,trend,profil,score,
+      name:((u.firstname||'')+' '+(u.lastname||'')).trim()||u.email,
+    };
+  });
+
+  // Header meta
+  const client=seatRows[0]&&(seatRows[0]['Client']||seatRows[0]['client'])||'';
+  document.getElementById('header-client').textContent=client?' · '+client:'';
+  if(minDate&&maxDate){
+    document.getElementById('header-period').textContent=
+      `Période : ${fmtDate(minDate)} → ${fmtDate(maxDate)}`;
+  }
+
+  // Filters
+  buildMarketFilter();
+  buildBrandFilter();
+
+  // KPIs
+  renderKPIs();
+  // Monthly chart
+  renderMonthlyChart(actRows);
+  // Table
+  filtered=[...users];
+  renderTable();
+}
+
+function friendlyAction(code){
+  if(!code)return'Autre';
+  if(code.includes('AUTH_SUCCEED'))return'Connexion';
+  if(code.includes('GUIDELINE_CREATE'))return'Guideline créée';
+  if(code.includes('GUIDELINE_UPDATE'))return'Guideline mise à jour';
+  if(code.includes('GUIDELINE_SOURCE'))return'Guideline source';
+  if(code.includes('GUIDELINE_PREVIEW'))return'Guideline aperçu';
+  if(code.includes('GUIDELINE'))return'Guideline autre';
+  if(code.includes('ITEM_ADD'))return'Item ajouté';
+  if(code.includes('ITEM_FILE'))return'Fichier item';
+  if(code.includes('ITEM_UPDATE'))return'Item mis à jour';
+  if(code.includes('ITEM'))return'Item autre';
+  if(code.includes('EXPORT'))return'Export';
+  if(code.includes('IMPORT'))return'Import';
+  if(code.includes('VIEW')||code.includes('READ'))return'Consultation';
+  if(code.includes('SHARE'))return'Partage';
+  if(code.includes('COMMENT'))return'Commentaire';
+  return code.replace(/BUSINESSEVENT_/,'').replace(/_/g,' ').toLowerCase();
+}
+
+function fmtDate(d){
+  if(!d)return'—';
+  const dd=new Date(d);
+  if(isNaN(dd))return String(d).substring(0,10);
+  return dd.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'});
+}
+
+// ── KPIs ──────────────────────────────────────────────────────
+function renderKPIs(){
+  const active=users.filter(u=>!u.removed);
+  const activeCount=active.length;
+  const power=users.filter(u=>u.profil==='Power user').length;
+  const atRisk=users.filter(u=>u.profil==='À risque').length;
+  const inactive=users.filter(u=>u.profil==='Inactif').length;
+  const never=users.filter(u=>u.profil==='Jamais connecté').length;
+  const removed=users.filter(u=>u.removed).length;
+  const avgScore=active.length?Math.round(active.reduce((s,u)=>s+u.score,0)/active.length):0;
+
+  const kpis=[
+    {label:'Sièges actifs',value:activeCount,sub:'Licences retirées exclues'},
+    {label:'Score moyen',value:avgScore+'/100',sub:'Utilisateurs actifs'},
+    {label:'Power users',value:power,sub:pct(power,activeCount)},
+    {label:'À risque',value:atRisk,sub:pct(atRisk,activeCount)},
+    {label:'Inactifs',value:inactive+never,sub:'Dont '+never+' jamais connectés'},
+    {label:'Licences retirées',value:removed,sub:'Non comptées ci-dessus'},
+  ];
+  const grid=document.getElementById('kpi-grid');
+  grid.innerHTML=kpis.map(k=>`
+    <div class="kpi">
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value">${k.value}</div>
+      <div class="kpi-sub">${k.sub}</div>
+    </div>`).join('');
+}
+
+function pct(n,total){return total?Math.round(n/total*100)+'%':'—'}
+
+// ── Monthly chart ──────────────────────────────────────────────
+function renderMonthlyChart(actRows){
+  const monthMap={};
+  actRows.forEach(row=>{
+    const dateStr=row['date']||'';
+    const d=new Date(dateStr);
+    if(isNaN(d))return;
+    const ym=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    if(!monthMap[ym])monthMap[ym]={logins:0,actions:0};
+    const code=row['code']||'';
+    if(code.includes('AUTH_SUCCEED'))monthMap[ym].logins++;
+    else monthMap[ym].actions++;
+  });
+  const months=Object.keys(monthMap).sort();
+  const labels=months.map(m=>{const[y,mo]=m.split('-');return new Date(+y,+mo-1,1).toLocaleDateString('fr-FR',{month:'short',year:'2-digit'})});
+  const logins=months.map(m=>monthMap[m].logins);
+  const actions=months.map(m=>monthMap[m].actions);
+
+  if(monthlyChart)monthlyChart.destroy();
+  monthlyChart=new Chart(document.getElementById('monthly-chart'),{
+    type:'bar',
+    data:{
+      labels,
+      datasets:[
+        {label:'Connexions',data:logins,backgroundColor:'#185fa5cc',borderRadius:3,stack:'s'},
+        {label:'Actions',data:actions,backgroundColor:'#185fa540',borderRadius:3,stack:'s'},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:11}}},
+        y:{grid:{color:'#e5e4e040'},ticks:{font:{size:11}}},
+      }
+    }
+  });
+}
+
+// ── Filter builds ──────────────────────────────────────────────
+function buildMarketFilter(){
+  const markets=new Set();
+  users.forEach(u=>(u.markets||[]).forEach(m=>markets.add(m)));
+  const sel=document.getElementById('f-market');
+  sel.innerHTML='<option value="">Tous marchés</option>';
+  [...markets].sort().forEach(m=>{
+    const o=document.createElement('option');o.value=m;o.textContent=m;sel.appendChild(o);
+  });
+}
+function buildBrandFilter(){
+  const brands=new Set();
+  users.forEach(u=>(u.brands||[]).forEach(b=>brands.add(b)));
+  const sel=document.getElementById('f-brand');
+  sel.innerHTML='<option value="">Toutes marques</option>';
+  [...brands].sort().forEach(b=>{
+    const o=document.createElement('option');o.value=b;o.textContent=b;sel.appendChild(o);
+  });
+}
+
+// ── Filters & sort ─────────────────────────────────────────────
+function applyFilters(){
+  const profil=document.getElementById('f-profil').value;
+  const trend=document.getElementById('f-trend').value;
+  const market=document.getElementById('f-market').value;
+  const brand=document.getElementById('f-brand').value;
+  const search=document.getElementById('f-search').value.toLowerCase();
+  filtered=users.filter(u=>{
+    if(profil&&u.profil!==profil)return false;
+    if(trend&&u.trend!==trend)return false;
+    if(market&&!(u.markets||[]).includes(market))return false;
+    if(brand&&!(u.brands||[]).includes(brand))return false;
+    if(search&&!u.name.toLowerCase().includes(search)&&!u.email.toLowerCase().includes(search))return false;
+    return true;
+  });
+  sortData();
+  renderTable();
+}
+
+function resetFilters(){
+  ['f-profil','f-trend','f-market','f-brand'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-search').value='';
+  applyFilters();
+}
+
+function sortBy(col){
+  if(sortCol===col)sortDir*=-1;
+  else{sortCol=col;sortDir=-1;}
+  sortData();
+  renderTable();
+}
+
+function sortData(){
+  filtered.sort((a,b)=>{
+    let va=a[sortCol],vb=b[sortCol];
+    if(typeof va==='number')return(va-vb)*sortDir;
+    return String(va||'').localeCompare(String(vb||''))*sortDir;
+  });
+}
+
+// ── Table render ───────────────────────────────────────────────
+function renderTable(){
+  // Head
+  const thead=document.getElementById('table-head');
+  thead.innerHTML=`<tr>${COLS.map(c=>`
+    <th onclick="sortBy('${c.key}')" class="${sortCol===c.key?'sorted':''}">
+      ${c.label}<span class="sort-icon">${sortCol===c.key?(sortDir>0?'↑':'↓'):'↕'}</span>
+    </th>`).join('')}</tr>`;
+
+  // Body
+  const tbody=document.getElementById('table-body');
+  if(!filtered.length){
+    tbody.innerHTML=`<tr><td colspan="${COLS.length}" style="text-align:center;padding:32px;color:var(--text3)">Aucun résultat</td></tr>`;
+    document.getElementById('row-count').textContent='0 utilisateurs';
+    return;
+  }
+  tbody.innerHTML=filtered.map((u,i)=>{
+    const scoreColor=u.score>=75?'#3b6d11':u.score>=50?'#185fa5':u.score>=25?'#854f0b':'#a32d2d';
+    const trendHtml=u.trend==='up'?'<span class="trend-up">↑ hausse</span>':u.trend==='down'?'<span class="trend-down">↓ baisse</span>':'<span class="trend-flat">→ stable</span>';
+    const brandsStr=(u.brands||[]).slice(0,2).join(', ')+(u.brands&&u.brands.length>2?' +'+( u.brands.length-2):'');
+    const marketsStr=(u.markets||[]).slice(0,2).join(', ')+(u.markets&&u.markets.length>2?' +'+(u.markets.length-2):'');
+    return `<tr onclick="openDetail('${u.email}')" style="cursor:pointer">
+      <td>
+        <div class="td-name">${escHtml(u.name)}</div>
+        <div class="td-email">${escHtml(u.email)}</div>
+      </td>
+      <td>${badgeHtml(u.profil)}</td>
+      <td>
+        <div class="score-bar-wrap">
+          <div class="score-bar"><div class="score-fill" style="width:${u.score}%;background:${scoreColor}"></div></div>
+          <span class="score-num" style="color:${scoreColor}">${u.score}</span>
+        </div>
+      </td>
+      <td style="color:var(--text3);font-size:12px">${u.lastSeen||'—'}</td>
+      <td>${trendHtml}</td>
+      <td style="text-align:center">${u.logins}</td>
+      <td style="text-align:center">${u.guidelines}</td>
+      <td style="text-align:center">${u.items}</td>
+      <td style="text-align:center">${u.totalActions}</td>
+      <td style="font-size:12px;color:var(--text3)">${escHtml(brandsStr)}</td>
+      <td style="font-size:12px;color:var(--text3)">${escHtml(marketsStr)}</td>
+      <td style="font-size:12px;color:var(--text3)">${u.createdAt?fmtDate(u.createdAt):'—'}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('row-count').textContent=filtered.length+' utilisateur'+(filtered.length>1?'s':'');
+}
+
+function badgeHtml(profil){
+  const map={'Power user':'b-power','Régulier':'b-regular','Léger':'b-light','À risque':'b-risk','Inactif':'b-inactive','Jamais connecté':'b-never','Licence retirée':'b-removed'};
+  return`<span class="badge ${map[profil]||'b-never'}">${escHtml(profil)}</span>`;
+}
+
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+// ── Detail panel ───────────────────────────────────────────────
+function openDetail(email){
+  const u=users.find(u=>u.email===email);
+  if(!u)return;
+  document.getElementById('d-name').textContent=u.name||u.email;
+  document.getElementById('d-email').textContent=u.email;
+  document.getElementById('d-badge').innerHTML=badgeHtml(u.profil);
+  document.getElementById('d-kpis').innerHTML=[
+    {l:'Score',v:u.score+'/100'},
+    {l:'Connexions',v:u.logins},
+    {l:'Guidelines',v:u.guidelines+' uniques'},
+    {l:'Items',v:u.items+' uniques'},
+    {l:'Total actions',v:u.totalActions},
+    {l:'Dernière activité',v:u.lastSeen||'—'},
+    {l:'Rôle',v:u.role||'—'},
+    {l:'Marque(s)',v:(u.brands||[]).join(', ')||'—'},
+  ].map(k=>`<div class="d-kpi"><div class="d-kpi-label">${k.l}</div><div class="d-kpi-val">${escHtml(String(k.v))}</div></div>`).join('');
+
+  // Actions
+  const acts=u.actionCounts;
+  const sorted=Object.entries(acts).sort((a,b)=>b[1]-a[1]);
+  document.getElementById('d-actions').innerHTML=sorted.length?
+    sorted.map(([name,cnt])=>`<div class="action-row"><span class="action-name">${escHtml(name)}</span><span class="action-count">${cnt}</span></div>`).join(''):
+    '<p style="color:var(--text3);font-size:12px">Aucune action enregistrée</p>';
+
+  // Info
+  document.getElementById('d-info').innerHTML=`
+    <div class="action-row"><span class="action-name">Création siège</span><span class="action-count">${u.createdAt?fmtDate(u.createdAt):'—'}</span></div>
+    <div class="action-row"><span class="action-name">Marchés</span><span class="action-count" style="font-size:11px;text-align:right;max-width:200px">${escHtml((u.markets||[]).slice(0,6).join(', ')+(u.markets&&u.markets.length>6?' …':''))}</span></div>
+    <div class="action-row"><span class="action-name">Tendance</span><span class="action-count">${u.trend==='up'?'↑ en hausse':u.trend==='down'?'↓ en baisse':'→ stable'}</span></div>
+    <div class="action-row"><span class="action-name">Jours d'inactivité</span><span class="action-count">${u.daysSince===9999?'n/a':u.daysSince+' j'}</span></div>
+  `;
+
+  // Mini chart
+  const months=Object.keys({...u.monthlyLogins,...u.monthlyActions}).sort();
+  const labels=months.map(m=>{const[y,mo]=m.split('-');return new Date(+y,+mo-1,1).toLocaleDateString('fr-FR',{month:'short'})});
+  if(miniChart)miniChart.destroy();
+  if(months.length){
+    miniChart=new Chart(document.getElementById('mini-chart'),{
+      type:'line',
+      data:{labels,datasets:[{
+        label:'Actions',data:months.map(m=>(u.monthlyActions[m]||0)+(u.monthlyLogins[m]||0)),
+        borderColor:'#185fa5',backgroundColor:'#185fa520',fill:true,tension:0.3,pointRadius:3,
+      }]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{grid:{color:'#e5e4e040'},ticks:{font:{size:10}}}}}
+    });
+  }
+
+  document.getElementById('detail-panel').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeDetail(){
+  document.getElementById('detail-panel').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+
+// ── Export CSV ─────────────────────────────────────────────────
+function exportCSV(relancesOnly){
+  const data=relancesOnly?filtered.filter(u=>['À risque','Inactif','Jamais connecté'].includes(u.profil)):filtered;
+  if(!data.length){alert('Aucun résultat à exporter.');return;}
+  const cols=['name','email','profil','score','lastSeen','trend','logins','guidelines','items','totalActions','brands','markets','createdAt'];
+  const labels={name:'Nom',email:'Email',profil:'Profil',score:'Score',lastSeen:'Dernière activité',trend:'Tendance',logins:'Connexions',guidelines:'Guidelines uniques',items:'Items uniques',totalActions:'Actions totales',brands:'Marques',markets:'Marchés',createdAt:'Création siège'};
+  const rows=[cols.map(c=>labels[c]).join(';')];
+  data.forEach(u=>{
+    rows.push(cols.map(c=>{
+      let v=u[c];
+      if(Array.isArray(v))v=v.join(', ');
+      if(v===undefined||v===null)v='';
+      return'"'+String(v).replace(/"/g,'""')+'"';
+    }).join(';'));
+  });
+  const blob=new Blob([rows.join('\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='iwd-adoption-'+(relancesOnly?'relances':'complet')+'-'+new Date().toISOString().substring(0,10)+'.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
